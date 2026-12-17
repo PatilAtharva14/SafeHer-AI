@@ -1,0 +1,4 @@
+.env
+emergency_contacts.db
+.venv-sos/
+__pycache__/

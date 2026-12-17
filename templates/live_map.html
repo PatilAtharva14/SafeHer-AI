@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="referrer"
+          content="strict-origin-when-cross-origin">
+
+    <title>SafeHer AI | Live Tracking</title>
+
+    <!-- Leaflet CSS -->
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <!-- Leaflet JavaScript -->
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+    </script>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 25px;
+            background: #0e1321;
+            color: #ffffff;
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        /* HEADER */
+
+        .header {
+            background: linear-gradient(
+                120deg,
+                #172536,
+                #124b49
+            );
+
+            border: 1px solid #14b8a6;
+            border-radius: 20px;
+            padding: 28px;
+            margin-bottom: 22px;
+        }
+
+        .header h1 {
+            font-size: 36px;
+            margin: 0 0 15px;
+        }
+
+        .header p {
+            color: #dbeafe;
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #2dd4bf;
+            font-size: 14px;
+        }
+
+        /* STATUS CARDS */
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-bottom: 22px;
+        }
+
+        .card {
+            background: #172235;
+            border: 1px solid #25344a;
+            border-radius: 16px;
+            padding: 22px;
+        }
+
+        .card-label {
+            color: #9bb0ca;
+            font-size: 15px;
+            margin-bottom: 12px;
+        }
+
+        .card-value {
+            font-size: 23px;
+            font-weight: bold;
+        }
+
+        .green {
+            color: #22c55e;
+        }
+
+        .yellow {
+            color: #facc15;
+        }
+
+        .red {
+            color: #ef4444;
+        }
+
+        /* MAP */
+
+        .map-wrapper {
+            position: relative;
+            margin-bottom: 22px;
+        }
+
+        #map {
+            width: 100%;
+            height: 480px;
+            border-radius: 18px;
+            border: 1px solid #26364b;
+            background: #172235;
+        }
+
+        .map-warning {
+            display: none;
+            background: #422006;
+            color: #fde68a;
+            border-radius: 10px;
+            padding: 14px;
+            margin-top: 12px;
+            line-height: 1.5;
+        }
+
+        /* LOCATION DETAILS */
+
+        .details {
+            background: #172235;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 22px;
+        }
+
+        .details h2 {
+            margin-top: 0;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 15px 0;
+            border-bottom: 1px solid #2b3749;
+        }
+
+        .detail-label {
+            color: #a8b7ca;
+        }
+
+        /* BUTTONS */
+
+        .button {
+            display: inline-block;
+            background: #0d9488;
+            color: white;
+            padding: 15px 22px;
+            text-decoration: none;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        .button:hover {
+            background: #0f766e;
+        }
+
+        .button.disabled {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+
+        /* EMERGENCY SECTION */
+
+        .emergency {
+            background: #301b25;
+            border: 1px solid #ef4444;
+            border-radius: 16px;
+            padding: 22px;
+            margin-bottom: 22px;
+        }
+
+        .emergency h2 {
+            color: #f87171;
+            margin-top: 0;
+        }
+
+        .emergency p {
+            color: #f1d4d4;
+            line-height: 1.6;
+        }
+
+        .call-button {
+            display: inline-block;
+            background: #dc2626;
+            color: white;
+            padding: 14px 24px;
+            border-radius: 10px;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        /* FOOTER */
+
+        .footer {
+            text-align: center;
+            color: #94a3b8;
+            font-size: 13px;
+            line-height: 1.7;
+            padding: 15px;
+        }
+
+        /* MOBILE RESPONSIVE */
+
+        @media (max-width: 600px) {
+
+            body {
+                padding: 12px;
+            }
+
+            .header {
+                padding: 20px;
+            }
+
+            .header h1 {
+                font-size: 28px;
+            }
+
+            .status-grid {
+                grid-template-columns: 1fr;
+            }
+
+            #map {
+                height: 350px;
+            }
+
+            .card-value {
+                font-size: 20px;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- HEADER -->
+
+    <div class="header">
+
+        <h1>🛡️ SafeHer AI</h1>
+
+        <p>Emergency Location Tracking</p>
+
+        <div class="subtitle">
+            Women Safety & Emergency Assistance System
+        </div>
+
+    </div>
+
+    <!-- TRACKING STATUS -->
+
+    <div class="status-grid">
+
+        <div class="card">
+
+            <div class="card-label">
+                Tracking Status
+            </div>
+
+            <div id="status" class="card-value yellow">
+                Connecting...
+            </div>
+
+        </div>
+
+        <div class="card">
+
+            <div class="card-label">
+                Last Updated
+            </div>
+
+            <div id="updated" class="card-value">
+                Waiting...
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- LIVE MAP -->
+
+    <div class="map-wrapper">
+
+        <div id="map"></div>
+
+        <div id="mapWarning" class="map-warning">
+            Map tiles are unavailable. The latest coordinates
+            are displayed below. Use the Google Maps button
+            to view the last known location.
+        </div>
+
+    </div>
+
+    <!-- LOCATION INFORMATION -->
+
+    <div class="details">
+
+        <h2>📍 Location Information</h2>
+
+        <div class="detail-row">
+
+            <span class="detail-label">
+                GPS Coordinates
+            </span>
+
+            <strong id="coordinates">
+                Waiting for location...
+            </strong>
+
+        </div>
+
+        <div class="detail-row">
+
+            <span class="detail-label">
+                Refresh Interval
+            </span>
+
+            <strong>5 seconds</strong>
+
+        </div>
+
+        <div class="detail-row">
+
+            <span class="detail-label">
+                Location Type
+            </span>
+
+            <strong>Last reported location</strong>
+
+        </div>
+
+        <a id="googleMaps"
+           class="button disabled"
+           target="_blank"
+           rel="noopener noreferrer">
+
+            📍 Open in Google Maps
+
+        </a>
+
+    </div>
+
+    <!-- EMERGENCY HELP -->
+
+    <div class="emergency">
+
+        <h2>🚨 Emergency Assistance</h2>
+
+        <p>
+            If the person is in immediate danger,
+            contact them directly and call emergency services.
+            Do not rely solely on this tracking page.
+        </p>
+
+        <a href="tel:112" class="call-button">
+            📞 Call Emergency 112
+        </a>
+
+    </div>
+
+    <!-- FOOTER -->
+
+    <div class="footer">
+
+        SafeHer AI | Women Safety & Emergency Assistance
+
+        <br>
+
+        Academic Prototype — Authorized Location Sharing Only
+
+        <br>
+
+        Location accuracy depends on the sender's device,
+        permissions and internet connection.
+
+    </div>
+
+</div>
+
+<script>
+
+    // Session ID received from Flask
+
+    const sessionId = {{ session_id | tojson }};
+
+    // HTML elements
+
+    const statusElement =
+        document.getElementById("status");
+
+    const updatedElement =
+        document.getElementById("updated");
+
+    const coordinatesElement =
+        document.getElementById("coordinates");
+
+    const googleMapsElement =
+        document.getElementById("googleMaps");
+
+    const mapWarning =
+        document.getElementById("mapWarning");
+
+    // Initialize variables
+
+    let map = null;
+    let marker = null;
+    let timer = null;
+    let firstLocation = true;
+
+    const REFRESH_INTERVAL = 5000;
+    const STALE_SECONDS = 60;
+
+    // Initialize Leaflet Map
+
+    if (typeof L !== "undefined") {
+
+        map = L.map("map", {
+            zoomControl: true
+        }).setView([18.5204, 73.8567], 13);
+
+        // MapTiler raster tiles, using the key supplied by Flask.
+        const maptilerKey = ({{ maptiler_key | default('', true) | tojson }}).trim();
+        if (maptilerKey) {
+            const tileLayer = L.tileLayer(
+                "https://api.maptiler.com/maps/streets-v2/256/{z}/{x}/{y}.png?key="
+                + encodeURIComponent(maptilerKey),
+                {
+                    attribution: '&copy; MapTiler &copy; OpenStreetMap contributors',
+                    maxZoom: 19,
+                    tileSize: 256,
+                    referrerPolicy: "strict-origin"
+                }
+            );
+            tileLayer.on("tileerror", function () {
+                mapWarning.style.display = "block";
+            });
+            tileLayer.addTo(map);
+        } else {
+            mapWarning.textContent = "MapTiler key missing. Check the Flask .env configuration. Coordinates and Google Maps remain available.";
+            mapWarning.style.display = "block";
+        }
+
+        L.control.scale().addTo(map);
+
+    } else {
+
+        mapWarning.style.display = "block";
+
+    }
+
+    // Update tracking status
+
+    function setStatus(message, color) {
+
+        statusElement.textContent = message;
+
+        statusElement.className =
+            "card-value " + color;
+
+    }
+
+    // Convert seconds to readable format
+
+    function formatTime(seconds) {
+
+        if (!Number.isFinite(seconds)) {
+
+            return "Unknown";
+
+        }
+
+        seconds = Math.max(0, Math.floor(seconds));
+
+        if (seconds < 5) {
+
+            return "Just now";
+
+        }
+
+        if (seconds < 60) {
+
+            return seconds + " seconds ago";
+
+        }
+
+        if (seconds < 3600) {
+
+            return Math.floor(seconds / 60)
+                + " minutes ago";
+
+        }
+
+        return Math.floor(seconds / 3600)
+            + " hours ago";
+
+    }
+
+    // Update map marker
+
+    function updateMarker(latitude, longitude) {
+
+        if (!map) {
+
+            return;
+
+        }
+
+        const position = [latitude, longitude];
+
+        if (!marker) {
+
+            marker = L.marker(position).addTo(map);
+
+            marker.bindPopup(
+                "<b>SafeHer AI</b><br>Last reported location"
+            );
+
+        } else {
+
+            marker.setLatLng(position);
+
+        }
+
+        if (firstLocation) {
+
+            map.setView(position, 16);
+
+            firstLocation = false;
+
+        } else {
+
+            map.panTo(position);
+
+        }
+
+    }
+
+    // Fetch latest location from Flask API
+
+    async function updateLocation() {
+
+        try {
+
+            const response = await fetch(
+
+                `/location/${encodeURIComponent(sessionId)}`,
+
+                {
+                    method: "GET",
+                    cache: "no-store",
+                    signal: AbortSignal.timeout(10000)
+                }
+
+            );
+
+            if (response.status === 404 ||
+                response.status === 410) {
+
+                setStatus(
+                    "Session expired or unavailable",
+                    "red"
+                );
+
+                googleMapsElement.classList.add("disabled");
+
+                googleMapsElement.removeAttribute("href");
+
+                updatedElement.textContent =
+                    "Tracking unavailable";
+
+                coordinatesElement.textContent =
+                    "Session unavailable";
+
+                if (marker && map) {
+                    map.removeLayer(marker);
+                    marker = null;
+                }
+
+                return;
+
+            }
+
+            if (!response.ok) {
+
+                throw new Error(
+                    "Server error: " + response.status
+                );
+
+            }
+
+            const data = await response.json();
+
+            // Check session status
+
+            if (data.active === false ||
+                data.status === "expired" ||
+                data.status === "stopped") {
+
+                setStatus("Tracking Ended", "red");
+
+                updatedElement.textContent =
+                    "Session inactive";
+
+                coordinatesElement.textContent =
+                    "Location sharing ended";
+
+                googleMapsElement.classList.add("disabled");
+
+                googleMapsElement.removeAttribute("href");
+
+                if (marker && map) {
+                    map.removeLayer(marker);
+                    marker = null;
+                }
+
+                return;
+
+            }
+
+            if (data.success === false) {
+
+                throw new Error(
+                    data.error || "Location unavailable"
+                );
+
+            }
+
+            // Validate coordinates
+
+            if (data.latitude == null ||
+                data.longitude == null) {
+
+                throw new Error(
+                    "Location has not been reported"
+                );
+
+            }
+
+            const latitude = Number(data.latitude);
+
+            const longitude = Number(data.longitude);
+
+            if (!Number.isFinite(latitude) ||
+                !Number.isFinite(longitude) ||
+                latitude < -90 ||
+                latitude > 90 ||
+                longitude < -180 ||
+                longitude > 180) {
+
+                throw new Error("Invalid GPS coordinates");
+
+            }
+
+            // Prefer the server-calculated age to avoid clock differences.
+            let seconds = NaN;
+            for (const value of [data.age_seconds, data.seconds_ago, data.seconds_since_update]) {
+                if (value != null && value !== "" && Number.isFinite(Number(value)) && Number(value) >= 0) {
+                    seconds = Number(value);
+                    break;
+                }
+            }
+            if (!Number.isFinite(seconds)) {
+                const raw = data.updated_at_ms ?? data.updated_at_iso ?? data.last_updated ?? data.updated_at;
+                if (raw != null && raw !== "") {
+                    const numeric = Number(raw);
+                    const timestamp = Number.isFinite(numeric)
+                        ? (numeric < 1e12 ? numeric * 1000 : numeric)
+                        : Date.parse(raw);
+                    if (Number.isFinite(timestamp) && timestamp > 0) {
+                        seconds = Math.max(0, (Date.now() - timestamp) / 1000);
+                    }
+                }
+            }
+
+            if (data.stale === true || data.status === "stale" || seconds > STALE_SECONDS) {
+                setStatus("Location Stale", "yellow");
+            } else if (!Number.isFinite(seconds)) {
+                setStatus("Location Age Unknown", "yellow");
+            } else {
+                setStatus("Location Recently Updated", "green");
+            }
+
+            updatedElement.textContent =
+                formatTime(seconds);
+
+            coordinatesElement.textContent =
+
+                latitude.toFixed(6) + ", " +
+                longitude.toFixed(6);
+
+            // Google Maps fallback link
+
+            googleMapsElement.href =
+
+                `https://www.google.com/maps?q=${latitude},${longitude}`;
+
+            googleMapsElement.classList.remove("disabled");
+
+            // Update map
+
+            updateMarker(latitude, longitude);
+
+        } catch (error) {
+
+            console.error("Tracking error:", error);
+
+            setStatus("Location Update Unavailable", "red");
+
+            updatedElement.textContent =
+                "Unable to refresh";
+
+            // Existing marker, if present, is only
+            // the last successfully received location.
+
+        }
+
+        // Request latest location every 5 seconds
+
+        timer = setTimeout(
+            updateLocation,
+            REFRESH_INTERVAL
+        );
+
+    }
+
+    // Stop polling when page is closed
+
+    window.addEventListener("pagehide", function () {
+
+        clearTimeout(timer);
+
+    });
+
+    // Start tracking dashboard
+
+    updateLocation();
+
+</script>
+
+</body>
+
+</html>

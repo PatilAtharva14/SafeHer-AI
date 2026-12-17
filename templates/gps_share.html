@@ -1,0 +1,398 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+
+    <title>SafeHer AI - Live GPS Sharing</title>
+
+    <style>
+        body {
+            background: #0f1420;
+            color: white;
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 25px;
+        }
+
+        .container {
+            max-width: 650px;
+            margin: 40px auto;
+        }
+
+        .header {
+            background: linear-gradient(135deg,
+                #172536, #104b49);
+            padding: 25px;
+            border: 1px solid #14b8a6;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: #172233;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 17px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 12px;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .start {
+            background: #0d9488;
+        }
+
+        .stop {
+            background: #dc2626;
+        }
+
+        #status {
+            color: #facc15;
+            font-weight: bold;
+        }
+
+        .note {
+            color: #94a3b8;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <h1>🛡️ SafeHer AI</h1>
+        <p>Emergency Live GPS Sharing</p>
+    </div>
+
+    <div class="card">
+
+        <h2>📡 Tracking Status</h2>
+
+        <p id="status">Waiting to start...</p>
+
+        <hr>
+
+        <p>Latitude: <span id="lat">--</span></p>
+        <p>Longitude: <span id="lon">--</span></p>
+        <p>GPS Accuracy: <span id="accuracy">--</span></p>
+        <p>Last Updated: <span id="updated">--</span></p>
+        <p>Successful Updates: <span id="count">0</span></p>
+
+        <button id="startBtn" class="start"
+                onclick="startTracking()">
+            📍 Start Live GPS Sharing
+        </button>
+
+        <button id="stopBtn" class="stop"
+                onclick="stopTracking()">
+            🛑 Stop GPS Sharing
+        </button>
+
+    </div>
+
+    <div class="card note">
+        Keep this page open while sharing your location.
+        Allow browser location permission when requested.
+        Background tracking may be interrupted by your browser.
+        Your tracking session expires automatically.
+        In an emergency, call 112.
+    </div>
+
+</div>
+
+<script>
+
+    const params = new URLSearchParams(
+        window.location.hash.substring(1)
+    );
+
+    const sessionId = params.get("session_id");
+    const ownerToken = params.get("owner_token");
+
+    let watchId = null;
+    let timerId = null;
+    let latestPosition = null;
+    let updateCount = 0;
+    let sending = false;
+    let running = false;
+
+    function setStatus(message, color) {
+        const status = document.getElementById("status");
+        status.textContent = message;
+        status.style.color = color;
+    }
+
+    function clearTracking() {
+        running = false;
+
+        if (watchId !== null) {
+            navigator.geolocation.clearWatch(watchId);
+            watchId = null;
+        }
+
+        if (timerId !== null) {
+            clearInterval(timerId);
+            timerId = null;
+        }
+
+        latestPosition = null;
+        document.getElementById("startBtn").disabled = false;
+    }
+
+    async function sendLocation() {
+
+        if (!running || !latestPosition || sending) return;
+
+        // Do not resend old GPS readings as fresh locations.
+        const age = Date.now() - latestPosition.timestamp;
+
+        if (age > 15000) {
+            setStatus("Waiting for a fresh GPS reading...", "#facc15");
+            return;
+        }
+
+        sending = true;
+
+        const position = latestPosition;
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+
+        try {
+
+            const response = await fetch("/update_location", {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-Owner-Token": ownerToken
+                },
+
+                body: JSON.stringify({
+                    session_id: sessionId,
+                    latitude: lat,
+                    longitude: lon
+                })
+            });
+
+            if (!running) return;
+
+            if (response.status === 410 ||
+                response.status === 403 ||
+                response.status === 404) {
+
+                clearTracking();
+
+                setStatus(
+                    "Session expired, stopped or unauthorized.",
+                    "#ef4444"
+                );
+
+                return;
+            }
+
+            const data = await response.json();
+
+            if (response.ok && data.success) {
+
+                updateCount++;
+
+                document.getElementById("lat").textContent =
+                    lat.toFixed(6);
+
+                document.getElementById("lon").textContent =
+                    lon.toFixed(6);
+
+                document.getElementById("accuracy").textContent =
+                    Math.round(position.coords.accuracy) + " metres";
+
+                document.getElementById("updated").textContent =
+                    new Date().toLocaleTimeString();
+
+                document.getElementById("count").textContent =
+                    updateCount;
+
+                setStatus(
+                    "● Live location sharing active",
+                    "#22c55e"
+                );
+
+            } else {
+
+                setStatus(
+                    data.error || "Location update failed.",
+                    "#ef4444"
+                );
+            }
+
+        } catch (error) {
+
+            if (running) {
+                setStatus(
+                    "Unable to connect to tracking server.",
+                    "#ef4444"
+                );
+            }
+
+        } finally {
+            sending = false;
+        }
+    }
+
+    function startTracking() {
+
+        if (!sessionId || !ownerToken) {
+
+            setStatus(
+                "Invalid GPS sharing link.",
+                "#ef4444"
+            );
+
+            return;
+        }
+
+        if (!navigator.geolocation) {
+
+            setStatus(
+                "Geolocation is not supported.",
+                "#ef4444"
+            );
+
+            return;
+        }
+
+        if (running || sending) return;
+
+        running = true;
+
+        document.getElementById("startBtn").disabled = true;
+
+        setStatus(
+            "Requesting location permission...",
+            "#facc15"
+        );
+
+        watchId = navigator.geolocation.watchPosition(
+
+            function(position) {
+
+                if (!running) return;
+
+                latestPosition = position;
+                sendLocation();
+
+            },
+
+            function(error) {
+
+                latestPosition = null;
+
+                setStatus(
+                    "GPS Error: " + error.message,
+                    "#ef4444"
+                );
+
+                if (error.code === 1) {
+                    clearTracking();
+                }
+            },
+
+            {
+                enableHighAccuracy: true,
+                maximumAge: 0,
+                timeout: 15000
+            }
+        );
+
+        timerId = setInterval(sendLocation, 5000);
+    }
+
+    async function stopTracking() {
+
+        clearTracking();
+
+        if (!sessionId || !ownerToken) {
+            setStatus("Invalid session.", "#ef4444");
+            return;
+        }
+
+        document.getElementById("startBtn").disabled = true;
+
+        try {
+
+            const response = await fetch("/stop_tracking", {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-Owner-Token": ownerToken
+                },
+
+                body: JSON.stringify({
+                    session_id: sessionId
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok && data.success) {
+
+                setStatus(
+                    "GPS sharing stopped. Tracking session ended.",
+                    "#ef4444"
+                );
+
+            } else {
+
+                setStatus(
+                    "Local GPS stopped. Server stop not confirmed.",
+                    "#facc15"
+                );
+            }
+
+        } catch (error) {
+
+            setStatus(
+                "Local GPS stopped. Server unreachable.",
+                "#facc15"
+            );
+        }
+    }
+
+    if (!sessionId || !ownerToken) {
+
+        setStatus(
+            "Invalid or incomplete GPS sharing link.",
+            "#ef4444"
+        );
+
+        document.getElementById("startBtn").disabled = true;
+        document.getElementById("stopBtn").disabled = true;
+    }
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,8 @@
+streamlit
+Flask
+Flask-Limiter
+requests
+python-dotenv
+folium
+streamlit-folium
+pandas
